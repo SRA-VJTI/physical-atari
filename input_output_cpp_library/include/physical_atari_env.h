@@ -75,7 +75,8 @@ public:
     // position_i_gain: Position I gain for servos
     // position_p_gain: Position P gain for servos
     // baud_rate: Baud rate for serial communication
-    // dpad_servo_default: Default position for dpad servos
+    // dpad_lr_default: Neutral position for the left/right dpad servo
+    // dpad_ud_default: Neutral position for the up/down dpad servo
     // dpad_servo_right: Right position for dpad servo
     // dpad_servo_left: Left position for dpad servo
     // dpad_servo_up: Up position for dpad servo
@@ -99,13 +100,28 @@ public:
         int position_i_gain,
         int position_p_gain,
         int baud_rate,
-        int dpad_servo_default,
+        int dpad_lr_default,
+        int dpad_ud_default,
         int dpad_servo_right,
         int dpad_servo_left,
         int dpad_servo_up,
         int dpad_servo_down,
         int button_servo_default,
-        int button_deflection
+        int button_deflection,
+        // Feetech-specific motion profile and safety. See robotroller.h.
+        // goal_speed: steps/s; goal_acc: units of 100 steps/s^2
+        // torque_limit: 0-1000 (~0.1% each), SRAM
+        // overcurrent_counts: high-current reflex threshold in RAW CURRENT
+        //   COUNTS (~6.5 mA each on an STS3215), not milliamps
+        int goal_speed,
+        int goal_acc,
+        int torque_limit,
+        int overcurrent_counts,
+        // Appended at the END rather than grouped with the other camera
+        // parameters on purpose: real_env.py passes this list POSITIONALLY, so
+        // inserting mid-list would silently shift every argument after it.
+        const std::string& camera_fourcc = "YUYV",
+        float apriltag_quad_decimate = 2.0f
     );
     
     // Destructor

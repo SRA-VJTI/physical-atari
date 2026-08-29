@@ -71,7 +71,7 @@ PYBIND11_MODULE(robotroller, m) {
     
     // Camera class bindings
     py::class_<Camera>(m, "Camera")
-        .def(py::init<int, int, int, int, int, int, int, int, int>(),
+        .def(py::init<int, int, int, int, int, int, int, int, int, std::string>(),
              py::arg("camera_index"),
              py::arg("width") = 1280,
              py::arg("height") = 720,
@@ -81,6 +81,7 @@ PYBIND11_MODULE(robotroller, m) {
              py::arg("exposure_value") = 20,
              py::arg("brightness_value") = 128,
              py::arg("contrast_value") = 128,
+             py::arg("fourcc_value") = "YUYV",
              "Initialize camera with specified parameters")
         .def("start", &Camera::start,
              "Start the camera capture thread")
@@ -125,27 +126,35 @@ PYBIND11_MODULE(robotroller, m) {
     
     // Robotroller class bindings
     py::class_<Robotroller>(m, "Robotroller")
-        .def(py::init<std::string, int, int, int, int, int, int, int, int, int, int, int>(),
+        .def(py::init<std::string, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int>(),
              py::arg("device_path"),
              py::arg("baud_rate") = 1000000,
-             py::arg("position_d_gain") = 0,
-             py::arg("position_i_gain") = 0,
-             py::arg("position_p_gain") = 0,
-             py::arg("dpad_servo_default"),
+             // Feetech 1-byte EEPROM coefficients (0-254); negative = leave
+             // the servo's programmed value alone.
+             py::arg("position_d_gain") = -1,
+             py::arg("position_i_gain") = -1,
+             py::arg("position_p_gain") = -1,
+             py::arg("dpad_lr_default"),
+             py::arg("dpad_ud_default"),
              py::arg("dpad_servo_right"),
              py::arg("dpad_servo_left"),
              py::arg("dpad_servo_up"),
              py::arg("dpad_servo_down"),
              py::arg("button_servo_default"),
              py::arg("button_deflection"),
-             "Initialize Robotroller with device path, baud rate, position PID gains, and servo positions")
+             py::arg("goal_speed") = 2400,
+             py::arg("goal_acc") = 0,
+             py::arg("torque_limit") = 500,
+             py::arg("overcurrent_counts") = 185,
+             "Initialize Robotroller with device path, baud rate, Feetech PID coefficients, "
+             "servo positions, motion profile, and the overcurrent reflex threshold in raw counts")
         .def("setAction", &Robotroller::setAction,
              py::arg("action"),
              "Set the action (0-17)");
     
     // PhysicalAtariEnv class bindings
     py::class_<PhysicalAtariEnv>(m, "PhysicalAtariEnv")
-        .def(py::init<std::string, int, int, int, int, int, int, int, int, int, int, std::string, int, int, int, int, int, int, int, int, int, int, int>(),
+        .def(py::init<std::string, int, int, int, int, int, int, int, int, int, int, std::string, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, std::string, float>(),
              py::arg("game"),
              py::arg("seed"),
              py::arg("camera_index"),
@@ -162,13 +171,20 @@ PYBIND11_MODULE(robotroller, m) {
              py::arg("position_i_gain"),
              py::arg("position_p_gain"),
              py::arg("baud_rate"),
-             py::arg("dpad_servo_default"),
+             py::arg("dpad_lr_default"),
+             py::arg("dpad_ud_default"),
              py::arg("dpad_servo_right"),
              py::arg("dpad_servo_left"),
              py::arg("dpad_servo_up"),
              py::arg("dpad_servo_down"),
              py::arg("button_servo_default"),
              py::arg("button_deflection"),
+             py::arg("goal_speed") = 2400,
+             py::arg("goal_acc") = 0,
+             py::arg("torque_limit") = 500,
+             py::arg("overcurrent_counts") = 185,
+             py::arg("camera_fourcc") = "YUYV",
+             py::arg("apriltag_quad_decimate") = 2.0f,
              "Initialize PhysicalAtariEnv with game name and hardware parameters")
         .def("step", &PhysicalAtariEnv::step,
              py::arg("action_index"),
