@@ -1,118 +1,162 @@
-# **[Physical Atari: A Robust and Accessible Platform for Real-time Reinforcement Learning on Robots](https://keenagi.com/research/physical-atari/)**  
-Khurram Javed, Joseph Modayil, Gloria Kennickell, Richard S. Sutton, John Carmack
+<div align="center">
 
-> Ported to Feetech STS3215 servos, an ESP32 joystick bridge, and an x86
-> Devbox. Servo positions, PID gains, camera settings and current thresholds
-> are per-rig and must be calibrated; the paper's values do not transfer.
+# Physical Atari, on low-cost servos
 
-## Overview
+**A robot that learns to play Atari from a camera, with a real joystick, in real time.**<br>
+This fork rebuilds the Robotroller with Feetech STS3215 servos instead of Dynamixel XC330s:<br>
+the same research platform, about 6× cheaper to actuate.
 
-- **Devbox** (Raspberry Pi): runs `PhysicalALE`, displays the game and AprilTags on a Waveshare screen.
-- **Agent machine** (Linux): camera observes the Devbox screen, Robotroller servos press the joystick, and `agent_code` runs training/evaluation.
+[Original project](https://keenagi.com/research/physical-atari/) · [CAD (Onshape)](https://cad.onshape.com/documents/5ea005cc6980436f3bf79a03/w/f3df0ccd0d4f21672eb9ee2d/e/ba80d3d8e4229a79e3051567) · [3D files](3d_model_files/)
 
-## Setup
+</div>
 
-### 1. Build Robotroller
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/media/eval.gif" alt="Trained agent playing Pong through the Robotroller" width="100%"></td>
+<td width="50%" align="center"><img src="docs/media/train.gif" alt="Agent learning Pong on the physical setup" width="100%"></td>
+</tr>
+<tr>
+<td align="center"><sub><b>Evaluation:</b> the trained agent plays Pong through the joystick</sub></td>
+<td align="center"><sub><b>Training:</b> learning online, on the real hardware</sub></td>
+</tr>
+</table>
 
-- Follow the [Robotroller assembly guide](https://keenagi.com/research/physical-atari/robotroller.html).
-- Configure servo IDs and baud rate before first use (see [Hardware setup](#hardware-setup) below).
+<p align="center"><sub>Full-resolution videos: <a href="docs/media/eval.mp4">evaluation</a> · <a href="docs/media/train.mp4">training</a></sub></p>
 
-### 2. Set up the Devbox
+## What is Physical Atari?
 
-The microSD card cannot be inserted or removed once the chassis is built. Order:
+[Physical Atari](https://keenagi.com/research/physical-atari/) (Keen Technologies) takes reinforcement learning off the emulator and into the real world.
+A camera watches a screen running an Atari 2600 game. An agent reads the frames and moves a real CX40 joystick through a small robot, the **Robotroller**.
+Camera noise, motor latency and wear are all part of the problem, just like on a real robot.
 
-1. Flash **Raspberry Pi OS Full** (64-bit, Debian 13 "trixie") and insert the SD card — see [devbox_code/README.md](devbox_code/README.md#flash-raspberry-pi-os).
-2. Assemble the Devbox — follow the [Devbox assembly guide](https://keenagi.com/research/physical-atari/devbox.html).
-3. Clone this repository, install dependencies, and build `PhysicalALE` (see [devbox_code/README.md](devbox_code/README.md)).
-4. Place Atari 2600 ROMs in a directory (e.g. `devbox_code/games/`).
-5. Launch a game: `PhysicalALE ./games/ pong`
+The original build drives the joystick with Dynamixel XC330 servos. We ported the whole stack to **Feetech STS3215** servos, the cheap bus servos used by the LeRobot SO-100/SO-101 arms, so more labs and students can build it.
 
-### 3. Set up the agent machine
+## What changed in this fork
 
-On the Linux machine with the camera and Robotroller:
+| | Original | This fork |
+|---|---|---|
+| **Joystick servos** | 3 × Dynamixel XC330-T288 (~$100 each) | 3 × Feetech STS3215 (~$15 each) |
+| **USB adapter** | ROBOTIS U2D2 (~$44) | Waveshare bus servo adapter (~$10) |
+| **Actuation cost** | **~$345** | **~$55** |
+| **Servo driver** | DynamixelSDK | Feetech protocol via [SCServo_Linux](https://github.com/adityakamath/SCServo_Linux) |
+| **Printed parts** | Keen's Robotroller | Same, plus 2 servo mounts and 2 STS horn adapters |
+| **Devbox** | Raspberry Pi 5 + GPIO | Raspberry Pi **or any x86 Linux laptop**, with an ESP32 reading the joystick over USB |
+| **Setup tools** | ID and baud-rate scripts | + servo identification, angle limits, deflection calibration, throw-time measurement, a preflight check, and fake servo/joystick buses for testing without hardware |
 
-1. Build and install the I/O library (see [input_output_cpp_library/README.md](input_output_cpp_library/README.md)).
-2. Install Python dependencies:
-   ```bash
-   cd agent_code
-   pip install -r requirements.txt
-   ```
-3. Create a local Robotroller config (see [agent_code/README.md#robotroller-config](agent_code/README.md#robotroller-config)):
-   ```bash
-   cp physical_atari_configs/robotroller.default.json physical_atari_configs/physical_atari_sample_config.json
-   ```
-   Edit `physical_atari_sample_config.json` for your camera device and serial port.
+Prices are approximate retail prices in 2026. Servo positions, PID gains and current limits are per-rig: calibrate your own, since the paper's values do not transfer.
 
-### 4. Run a random agent
+## The hardware
 
-With the Devbox running a game:
+<table>
+<tr>
+<td width="42%" align="center"><img src="docs/media/robotroller.jpg" alt="Robotroller built with Feetech STS3215 servos" width="100%"></td>
+<td width="58%" align="center"><img src="docs/media/setup.jpg" alt="Full Physical Atari setup: screen with AprilTags, camera, devbox laptop and Robotroller" width="100%"></td>
+</tr>
+<tr>
+<td align="center"><sub>The Robotroller with three STS3215 servos</sub></td>
+<td align="center"><sub>Full setup: camera, AprilTag-framed screen, devbox and Robotroller</sub></td>
+</tr>
+</table>
 
-```bash
-# On Devbox
-PhysicalALE ./games/ pong
+<p align="center">
+  <img src="docs/media/robotroller_sts.svg" alt="CAD line drawing of the STS3215 Robotroller" width="720">
+  <br><sub>STS3215 Robotroller CAD (<a href="https://cad.onshape.com/documents/5ea005cc6980436f3bf79a03/w/f3df0ccd0d4f21672eb9ee2d/e/ba80d3d8e4229a79e3051567">open in Onshape</a>)</sub>
+</p>
 
-# On agent machine (from agent_code/)
-python learn_policy.py --config experiment_configs/agent_random_real.json --run 0
+**Printed parts.** Print the Robotroller from [`3d_model_files/3d_printer_files/robotroller/`](3d_model_files/3d_printer_files/robotroller/). The four STS parts are already in that folder; [`3d_model_files/README.md`](3d_model_files/README.md) lists what replaced what.
+
+**Electronics.** You need 3 × STS3215 (7.4 V), a Waveshare bus servo adapter, a 7.4 V supply (USB does not power the servos), a USB camera, and an ESP32 if the devbox is a laptop.
+
+## How it fits together
+
+```
+ Devbox (Pi or laptop)          Agent machine (Linux + GPU)
+ ┌───────────────────────┐      ┌──────────────────────────────┐
+ │ PhysicalALE: game +   │ ───► │ camera → AprilTags → frames  │
+ │ AprilTags on screen   │ cam  │ RL agent picks an action     │
+ └──────────▲────────────┘      └──────────────┬───────────────┘
+            │ CX40 joystick                    │ USB serial
+            │ (ESP32 or GPIO)                  ▼
+            └──────────────────────── Robotroller (3 × STS3215)
 ```
 
-For sim-only testing (no hardware), see [agent_code/README.md](agent_code/README.md).
+## Quick start
 
-## Hardware setup
+**1. Build the hardware.** Follow Keen's [Robotroller](https://keenagi.com/research/physical-atari/robotroller.html) and [Devbox](https://keenagi.com/research/physical-atari/devbox.html) guides, using the STS parts above.
 
-Before using the physical environment, configure each **Feetech STS3215** servo.
-Factory defaults are ID **1** and baud rate **1,000,000** — which is already the
-rate the Robotroller uses, so normally only the IDs need changing. The
-Robotroller expects three servos on the same bus:
+**2. Set the servo IDs.** Every STS3215 ships as ID 1. Connect one at a time and give them IDs 52 (up/down), 51 (left/right) and 50 (fire):
+
+```bash
+pip install -r setup_scripts/requirements.txt
+python3 setup_scripts/change_id.py --path /dev/serial/by-id/<adapter> --new_id 52 --execute
+```
+
+**3. Set up the agent machine.** This installs everything, builds the I/O library, and checks that the camera and servos answer:
+
+```bash
+./setup_scripts/setup_agent_machine.sh
+python3 setup_scripts/preflight_agent.py
+```
+
+**4. Play.** Start a game on the devbox, then train on the agent machine:
+
+```bash
+PhysicalALE ./games/ pong                                                       # devbox
+cd agent_code && python learn_policy.py --config experiment_configs/agent_action_input_real.json --run 0   # agent machine
+```
+
+Before training, copy and calibrate the Robotroller config: [agent_code/README.md](agent_code/README.md#robotroller-config).
+
+<details>
+<summary><b>Servo setup in detail</b></summary>
+
+<br>
 
 | ID | Role |
 |----|------|
 | 50 | Fire button |
-| 51 | Left/right D-pad |
-| 52 | Up/down D-pad |
+| 51 | Left / right |
+| 52 | Up / down |
 
-> Every servo ships as ID 1, so connect **one at a time** and assign in
-> descending order (52, 51, 50).
+- Factory defaults are ID 1 at 1,000,000 baud, which is already the rate the Robotroller uses.
+- Put only **one** servo on the bus while assigning IDs. Assign in descending order: 52, 51, then 50.
+- All setup scripts are **dry-run by default**: they print the plan and change nothing until you add `--execute`.
+- Only if a servo is not at 1 Mbps, run [`change_baud_rate.py`](setup_scripts/change_baud_rate.py).
+- After assembly:
+  - [`identify_servos.py`](setup_scripts/identify_servos.py) confirms which ID is which joint.
+  - [`set_angle_limits.py`](setup_scripts/set_angle_limits.py) and [`creep_calibrate.py`](setup_scripts/creep_calibrate.py) find safe joystick deflections.
+  - [`verify_actions_hw.py`](setup_scripts/verify_actions_hw.py) drives all 18 Atari actions and checks each pose.
 
-Configure one servo at a time (only one device on the bus during programming):
+</details>
 
-1. Connect the Waveshare bus servo adapter to the **agent machine** (not the Devbox).
-2. Install dependencies: from the repository root, `pip install -r setup_scripts/requirements.txt`
-3. Find the serial port: `ls /dev/serial/by-id/`
-4. Connect **one** servo and power it. **USB does not power the servos** — an
-   external supply is required (7.4 V for the 7.4 V/19 kg·cm STS3215 variant;
-   never exceed the servo's rating).
-5. Assign the target ID with [`setup_scripts/change_id.py`](setup_scripts/change_id.py).
-6. Only if the servo is not already at 1 Mbps, set it with
-   [`setup_scripts/change_baud_rate.py`](setup_scripts/change_baud_rate.py).
-7. Disconnect that servo, connect the next, and repeat.
+<details>
+<summary><b>No hardware yet? Run it in simulation</b></summary>
 
-Both scripts are **dry-run by default** — they print the plan and change nothing
-until you add `--execute`.
-
-Set `SERIAL` to your device path. Example for the up/down servo:
+<br>
 
 ```bash
-# See what is on the bus first
-python3 setup_scripts/change_id.py --path "$SERIAL" --new_id 52
-
-# Assign ID 52
-python3 setup_scripts/change_id.py --path "$SERIAL" --new_id 52 --execute
-
-# Only if the servo is not already at 1 Mbps:
-python3 setup_scripts/change_baud_rate.py --path "$SERIAL" --id 52 \
-    --current_baud_rate 115200 --new_baud_rate 1000000 --execute
+cd agent_code
+python learn_policy.py --config experiment_configs/agent_random_sim.json --run 0
 ```
 
-Repeat for the left/right servo (ID 51) and the fire-button servo (ID 50).
+The `tools/` folders also hold fake servo and joystick buses, so the C++ and Python stacks can be tested end to end on a laptop. See [agent_code/README.md](agent_code/README.md).
 
-Once all three servos are configured, connect them together on the same bus. Set `robot.serial_port` in your Robotroller config — see [agent_code/README.md#robotroller-config](agent_code/README.md#robotroller-config).
+</details>
 
 ## Repository layout
 
-| Directory | Purpose |
-|-----------|---------|
-| [`agent_code/`](agent_code/) | RL training, evaluation, and finetuning ([README](agent_code/README.md)) |
-| [`devbox_code/`](devbox_code/) | Devbox emulator (`PhysicalALE`) ([README](devbox_code/README.md)) |
-| [`input_output_cpp_library/`](input_output_cpp_library/) | Camera, AprilTag, and servo I/O (`robotroller` module) ([README](input_output_cpp_library/README.md)) |
-| [`setup_scripts/`](setup_scripts/) | Dynamixel servo ID and baud rate configuration |
-| [`3d_model_files/`](3d_model_files/) | Printable STLs, Blender/Fusion archives, and exchange formats for Devbox and Robotroller |
+| Folder | What's inside |
+|---|---|
+| [`agent_code/`](agent_code/) | RL agent: training, evaluation, finetuning, sim env |
+| [`devbox_code/`](devbox_code/) | `PhysicalALE` emulator and the ESP32 joystick bridge |
+| [`input_output_cpp_library/`](input_output_cpp_library/) | Camera, AprilTag and Feetech servo I/O (`robotroller` Python module) |
+| [`setup_scripts/`](setup_scripts/) | Servo setup and calibration, machine setup, preflight checks |
+| [`3d_model_files/`](3d_model_files/) | Printable STLs, STEP assemblies (original and STS), Blender and Fusion files |
+
+## Credits
+
+Physical Atari was created by Khurram Javed, Joseph Modayil, Gloria Kennickell, Richard S. Sutton and John Carmack at [Keen Technologies](https://keenagi.com/research/physical-atari/). The original code is at [Keen-Technologies/physical-atari-rlc](https://github.com/Keen-Technologies/physical-atari-rlc).
+
+The Feetech STS3215 port is by [SRA VJTI](https://github.com/SRA-VJTI).
+
+Licensed under the Apache License 2.0. See [LICENSE](LICENSE).

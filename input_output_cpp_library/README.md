@@ -1,6 +1,6 @@
 # input_output_cpp_library
 
-I/O layer for the physical Atari setup: camera capture, AprilTag detection, and Robotroller servo actions. The primary deliverable is the `robotroller` Python module, which exposes `PhysicalAtariEnv` (used by RL training), `Camera`, and `Robotroller`.
+I/O layer for the physical Atari setup: camera capture, AprilTag detection, and Robotroller servo actions over Feetech STS3215 servos. The primary deliverable is the `robotroller` Python module, which exposes `PhysicalAtariEnv` (used by RL training), `Camera`, and `Robotroller`.
 
 **Prerequisites:** Build the Robotroller hardware, assign servo IDs 50, 51, and 52, and set baud rate to 1,000,000 — see [Hardware setup](../README.md#hardware-setup) in the root README.
 
@@ -15,17 +15,15 @@ sudo apt update
 sudo apt install -y build-essential cmake git libopencv-dev python3-dev python3-pybind11 libapriltag-dev
 ```
 
-### Dynamixel SDK
+### Feetech servo SDK (SCServo_Linux)
+
+The servos are Feetech STS3215s, driven through [SCServo_Linux](https://github.com/adityakamath/SCServo_Linux). Clone it next to this repository; CMake finds it there and builds it automatically:
 
 ```bash
-git clone https://github.com/ROBOTIS-GIT/DynamixelSDK.git
-cd DynamixelSDK/c++
-mkdir build && cd build
-cmake ..
-make
-sudo make install
-cd ../../..
+git clone https://github.com/adityakamath/SCServo_Linux ../SCServo_Linux   # run from the repository root
 ```
+
+Elsewhere is fine too: pass `-DSCSERVO_ROOT=/path/to/SCServo_Linux` to `cmake`. Or run [`setup_scripts/setup_agent_machine.sh`](../setup_scripts/setup_agent_machine.sh), which does all of this for you.
 
 ### Miniconda (optional)
 

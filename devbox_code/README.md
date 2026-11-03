@@ -6,7 +6,7 @@ Order of operations:
 2. Assemble the Devbox chassis.
 3. Clone this repository and build `PhysicalALE`.
 
-Runs on a Raspberry Pi devbox: builds and runs the Stella-based Atari emulator (`PhysicalALE`) with AprilTag overlays and GPIO input.
+Builds and runs the Stella-based Atari emulator (`PhysicalALE`) with AprilTag overlays. It runs on a Raspberry Pi devbox (joystick on GPIO) or on any x86 Linux laptop, with an ESP32 reading the CX40 joystick over USB ([`esp32_joystick_bridge/`](esp32_joystick_bridge/)).
 
 ## Flash Raspberry Pi OS
 
@@ -75,7 +75,17 @@ PhysicalALE ./games/ pong
 PhysicalALE ./games/ pong my_experiment   # optional override for results filename
 ```
 
-Usage: `PhysicalALE <RomDirectory> <game_name> [results_filename]`
+Usage: `PhysicalALE <RomDirectory> <game_name> [results_filename] [options]`
+
+### Joystick input
+
+| Option | Use it when |
+|---|---|
+| `--input=serial[:DEV]` (default) | The CX40 is wired to the ESP32 bridge, which plugs into USB (default `/dev/ttyUSB0`) |
+| `--input=gpio[:CHIP]` | The CX40 is wired straight to Raspberry Pi GPIO |
+| `--input=keyboard` | No joystick: arrow keys and space |
+
+`PhysicalALE --help` lists the rest (window, display, FPS cap, frame dumps).
 
 On shutdown, results are saved locally to `{game_name}_{timestamp}.json` (UTC). Pass an optional third argument to override the filename (saved as `{results_filename}.json`).
 
