@@ -6,7 +6,7 @@
 This fork rebuilds the Robotroller with Feetech STS3215 servos instead of Dynamixel XC330s:<br>
 the same research platform, about 6× cheaper to actuate.
 
-[Original project](https://keenagi.com/research/physical-atari/) · [CAD (Onshape)](https://cad.onshape.com/documents/5ea005cc6980436f3bf79a03/w/f3df0ccd0d4f21672eb9ee2d/e/ba80d3d8e4229a79e3051567) · [3D files](3d_model_files/)
+[Original project](https://keenagi.com/research/physical-atari/) · [Complete Setup & GPU Training Guide](docs/COMPLETE_SETUP_AND_TRAINING_GUIDE.md) · [CAD (Onshape)](https://cad.onshape.com/documents/5ea005cc6980436f3bf79a03/w/f3df0ccd0d4f21672eb9ee2d/e/ba80d3d8e4229a79e3051567) · [3D files](3d_model_files/)
 
 </div>
 
