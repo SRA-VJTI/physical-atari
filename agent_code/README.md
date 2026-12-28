@@ -33,6 +33,33 @@ Physical experiment configs (e.g. `experiment_configs/agent_action_input_real.js
 
 The resolved path is stored in checkpoint `results.json` so `evaluate_policy.py` and `finetune_policy.py` can reuse it when run with `--env real`. Override with `--robotroller-config` if needed.
 
+### Camera frame rate
+
+The agent takes one step per camera frame and counts time in frames, so the experiment config and `camera.fps` must match:
+
+| Camera | `camera.fps` | Experiment config | Steps | Training time |
+|---|---|---|---|---|
+| 60 fps | 60 | `agent_action_input_real_60fps.json` | 1,296,000 | 6 h |
+| 30 fps | 30 | `agent_action_input_real.json` | 648,000 | 6 h |
+
+Those times only hold if the rig keeps up. The 60 fps settings are the 30 fps ones rescaled to the same timing in seconds; they have not been tuned on hardware yet.
+
+An existing `physical_atari_sample_config.json` needs these three `camera` values for 60 fps, and the I/O library must be rebuilt:
+
+```json
+"fps": 60,
+"fourcc": "MJPG",
+"buffer_size": 4
+```
+
+Check what the camera really delivers before a long run:
+
+```bash
+python3 ../setup_scripts/measure_camera_fps.py --config physical_atari_configs/physical_atari_sample_config.json
+```
+
+During training, `learn_policy.py` prints the camera's real rate and the time per step. At 60 fps, `vision` plus the `agent` maximum must stay under 16.7 ms, because a step that runs longer misses a camera frame. If the camera shows 60 fps but the steps/s are lower, the computer is the bottleneck.
+
 If you have an existing home-directory config, copy it once:
 
 ```bash
@@ -84,10 +111,10 @@ Launch the game on the devbox before training:
 PhysicalALE ./games/ pong
 
 # On agent machine
-python learn_policy.py --config experiment_configs/agent_action_input_real.json --run 0
+python learn_policy.py --config experiment_configs/agent_action_input_real_60fps.json --run 0
 ```
 
-The default real config (`experiment_configs/agent_action_input_real.json`) sets `device` to `cuda`. Change it to `cpu` in that JSON if you do not have a CUDA GPU.
+The real configs set `device` to `cuda`. Change it to `cpu` in that JSON if you do not have a CUDA GPU.
 
 ---
 

@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.21)
 project(robotroller)
 
+# An unset build type means no optimisation at all.
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 

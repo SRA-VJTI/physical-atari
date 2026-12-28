@@ -14,14 +14,16 @@
 
 #include "../include/camera.h"
 #include <chrono>
+#include <cmath>
 #include <iostream>
 
 Camera::Camera(int camera_index, int width, int height, int focus_value, int zoom_value,
                int fps_value, int exposure_value, int brightness_value, int contrast_value,
-               const std::string& fourcc_value)
+               const std::string& fourcc_value, int buffer_size_value)
     : camera_index(camera_index), width(width), height(height), focus(focus_value), zoom(zoom_value),
       fps(fps_value), exposure(exposure_value), brightness(brightness_value), contrast(contrast_value),
       fourcc(fourcc_value.size() == 4 ? fourcc_value : "YUYV"),
+      buffer_size(buffer_size_value),
       is_running(false), new_frame_available(false)
 {
     // Open the camera with V4L2 backend
@@ -100,8 +102,11 @@ Camera::Camera(int camera_index, int width, int height, int focus_value, int zoo
     // Set contrast
     capture.set(cv::CAP_PROP_CONTRAST, contrast);
     
-    // Set buffer size to 1
-    capture.set(cv::CAP_PROP_BUFFERSIZE, 1);
+    // Set the driver buffer count (see buffer_size in camera.h)
+    if (!capture.set(cv::CAP_PROP_BUFFERSIZE, buffer_size))
+    {
+        std::cerr << "Warning: camera rejected buffer_size " << buffer_size << std::endl;
+    }
     
     // Print actual settings that were applied
     std::cout << "Camera " << camera_index << " initialized successfully" << std::endl;
@@ -126,6 +131,16 @@ Camera::Camera(int camera_index, int width, int height, int focus_value, int zoo
     std::cout << "  Exposure: " << capture.get(cv::CAP_PROP_EXPOSURE) << std::endl;
     std::cout << "  Brightness: " << capture.get(cv::CAP_PROP_BRIGHTNESS) << std::endl;
     std::cout << "  Contrast: " << capture.get(cv::CAP_PROP_CONTRAST) << std::endl;
+
+    // The driver silently picks the nearest mode it supports, and every time
+    // constant in the agent assumes the configured rate.
+    const double actual_fps = capture.get(cv::CAP_PROP_FPS);
+    if (std::abs(actual_fps - fps) > 1.0)
+    {
+        std::cerr << "Warning: asked the camera for " << fps << " fps but it chose " << actual_fps
+                  << ". Check `v4l2-ctl --list-formats-ext`: " << fourcc << " at " << width << "x"
+                  << height << " may not support that rate (try MJPG)." << std::endl;
+    }
 }
 
 Camera::~Camera()
@@ -163,6 +178,7 @@ void Camera::stop()
     }
     
     is_running = false;
+    frame_ready.notify_all();
     
     if (capture_thread.joinable())
     {
@@ -172,59 +188,53 @@ void Camera::stop()
 
 void Camera::captureLoop()
 {
-    cv::Mat frame;
-    
     while (is_running)
     {
-        // Read frame from camera
-        if (capture.read(frame))
+        // read() blocks until the driver has a frame, so this loop is paced by
+        // the camera. A fresh Mat each time lets us hand it over without a copy.
+        cv::Mat frame;
+        if (!capture.read(frame))
         {
-            // Lock mutex and update current frame
-            frame_mutex.lock();
-            current_frame = frame.clone();
-            new_frame_available = true;
-            frame_mutex.unlock();
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            continue;
         }
-        
-        // Wait 2ms before next attempt (to achieve ~500 FPS attempt rate)
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+
+        {
+            std::lock_guard<std::mutex> lock(frame_mutex);
+            current_frame = frame;
+            new_frame_available = true;
+        }
+        frames_delivered++;
+        frame_ready.notify_one();
     }
 }
 
 cv::Mat Camera::getFrame()
 {
-    // Busy-wait for a new frame to be available
-    int timeout_ms = 0;
     const int max_timeout_ms = 10000;  // 10 second timeout
-    
-    while (is_running)
+
+    std::unique_lock<std::mutex> lock(frame_mutex);
+    const bool ready = frame_ready.wait_for(lock, std::chrono::milliseconds(max_timeout_ms),
+                                            [this] { return new_frame_available || !is_running; });
+    if (!ready)
     {
-        frame_mutex.lock();
-        if (new_frame_available)
-        {
-            // Mark frame as read
-            new_frame_available = false;
-            // Return a copy of the current frame
-            cv::Mat frame_copy = current_frame.clone();
-            frame_mutex.unlock();
-            return frame_copy;
-        }
-        frame_mutex.unlock();
-        
-        // Small sleep to avoid burning CPU
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        
-        // Check timeout
-        timeout_ms += 1;
-        if (timeout_ms >= max_timeout_ms)
-        {
-            std::cerr << "Warning: Frame timeout after " << max_timeout_ms << "ms" << std::endl;
-            return cv::Mat();  // Return empty frame on timeout
-        }
+        std::cerr << "Warning: Frame timeout after " << max_timeout_ms << "ms" << std::endl;
+        return cv::Mat();  // Return empty frame on timeout
     }
-    
-    // Camera stopped, return empty frame
-    return cv::Mat();
+    if (!new_frame_available)
+    {
+        return cv::Mat();  // Camera stopped
+    }
+
+    new_frame_available = false;
+    // The capture thread never writes to a frame after publishing it, so the
+    // caller can own this one without a copy.
+    return std::move(current_frame);
+}
+
+uint64_t Camera::getFramesDelivered() const
+{
+    return frames_delivered;
 }
 
 void Camera::setFocus(int focus_value)

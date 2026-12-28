@@ -15,8 +15,8 @@
 
 Reads the log written by learn_policy.py. Rate is measured over a live window
 rather than taken from the config, because the real rate on physical hardware is
-set by the servo throw and the camera, not by the configured fps -- on this rig
-the configured 30 fps actually runs at about 15.
+set by the camera and the per-step work, not by the configured fps -- on this rig
+a configured 30 fps once ran at about 15.
 
     python3 setup_scripts/training_status.py                # newest log
     python3 setup_scripts/training_status.py --log PATH
@@ -29,6 +29,17 @@ import re
 import time
 
 FRAME_RE = re.compile(r"frame:\s*(\d+)")
+STEPS_RE = re.compile(r"training steps: (\d+), eval steps: (\d+)")
+
+
+def planned_steps(path):
+    """(training, eval) steps the run announced at startup, or None in old logs."""
+    with open(path, "r", errors="replace") as f:
+        for _, line in zip(range(500), f):
+            hit = STEPS_RE.search(line)
+            if hit:
+                return int(hit.group(1)), int(hit.group(2))
+    return None
 
 
 def last_frame(path):
@@ -123,8 +134,9 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--log", default=None,
                     help="log path (default: newest train_*.log in $PHYSICAL_ATARI_LOG_DIR, or the cwd)")
-    ap.add_argument("--steps", type=int, default=648000, help="configured training steps")
-    ap.add_argument("--eval-steps", type=int, default=50000)
+    ap.add_argument("--steps", type=int, default=None,
+                    help="configured training steps (default: read from the log)")
+    ap.add_argument("--eval-steps", type=int, default=None)
     ap.add_argument("--window", type=float, default=20.0, help="seconds to measure the rate over")
     ap.add_argument("--watch", action="store_true", help="repeat until interrupted")
     args = ap.parse_args()
@@ -142,9 +154,13 @@ def main():
         print("no training log found")
         return 1
 
+    logged_steps, logged_eval = planned_steps(path) or (648000, 50000)
+    steps = args.steps or logged_steps
+    eval_steps = args.eval_steps or logged_eval
+
     try:
         while True:
-            report(path, args.steps, args.eval_steps, args.window)
+            report(path, steps, eval_steps, args.window)
             if not args.watch:
                 return 0
             print("-" * 60, flush=True)

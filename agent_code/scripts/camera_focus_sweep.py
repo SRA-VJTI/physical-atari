@@ -72,6 +72,7 @@ def main():
     camera_exposure = config["camera"].get("exposure", 20)
     camera_brightness = config["camera"].get("brightness", 128)
     camera_contrast = config["camera"].get("contrast", 128)
+    camera_fourcc = config["camera"].get("fourcc", "YUYV")
     target_fps = config["camera"]["target_fps"]
     
     # Focus sweep parameters
@@ -100,7 +101,8 @@ def main():
         camera_fps,
         camera_exposure,
         camera_brightness,
-        camera_contrast
+        camera_contrast,
+        camera_fourcc
     )
     camera.start()
     

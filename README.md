@@ -65,7 +65,7 @@ Prices are approximate retail prices in 2026. Servo positions, PID gains and cur
 
 **Printed parts.** Print the Robotroller from [`3d_model_files/3d_printer_files/robotroller/`](3d_model_files/3d_printer_files/robotroller/). The four STS parts are already in that folder; [`3d_model_files/README.md`](3d_model_files/README.md) lists what replaced what.
 
-**Electronics.** You need 3 × STS3215 (7.4 V), a Waveshare bus servo adapter, a 7.4 V supply (USB does not power the servos), a USB camera, and an ESP32 if the devbox is a laptop.
+**Electronics.** You need 3 × STS3215 (7.4 V), a Waveshare bus servo adapter, a 7.4 V supply (USB does not power the servos), a USB camera (60 fps at 1280×720, usually as MJPG), and an ESP32 if the devbox is a laptop.
 
 ## How it fits together
 
@@ -102,8 +102,10 @@ python3 setup_scripts/preflight_agent.py
 
 ```bash
 PhysicalALE ./games/ pong                                                       # devbox
-cd agent_code && python learn_policy.py --config experiment_configs/agent_action_input_real.json --run 0   # agent machine
+cd agent_code && python learn_policy.py --config experiment_configs/agent_action_input_real_60fps.json --run 0   # agent machine
 ```
+
+This is the 60 fps setup: about 6 hours of training if the rig holds 60 steps/s. For a 30 fps camera, see [camera frame rate](agent_code/README.md#camera-frame-rate).
 
 Before training, copy and calibrate the Robotroller config: [agent_code/README.md](agent_code/README.md#robotroller-config).
 

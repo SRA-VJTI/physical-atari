@@ -71,7 +71,7 @@ PYBIND11_MODULE(robotroller, m) {
     
     // Camera class bindings
     py::class_<Camera>(m, "Camera")
-        .def(py::init<int, int, int, int, int, int, int, int, int, std::string>(),
+        .def(py::init<int, int, int, int, int, int, int, int, int, std::string, int>(),
              py::arg("camera_index"),
              py::arg("width") = 1280,
              py::arg("height") = 720,
@@ -82,6 +82,7 @@ PYBIND11_MODULE(robotroller, m) {
              py::arg("brightness_value") = 128,
              py::arg("contrast_value") = 128,
              py::arg("fourcc_value") = "YUYV",
+             py::arg("buffer_size_value") = 4,
              "Initialize camera with specified parameters")
         .def("start", &Camera::start,
              "Start the camera capture thread")
@@ -89,6 +90,8 @@ PYBIND11_MODULE(robotroller, m) {
              "Stop the camera capture thread")
         .def("getFrame", &Camera_getFrame_wrapper,
              "Get the next frame as a numpy array")
+        .def("getFramesDelivered", &Camera::getFramesDelivered,
+             "Frames received from the driver since start()")
         .def("setFocus", &Camera::setFocus,
              py::arg("focus_value"),
              "Set the camera focus value")
@@ -154,7 +157,7 @@ PYBIND11_MODULE(robotroller, m) {
     
     // PhysicalAtariEnv class bindings
     py::class_<PhysicalAtariEnv>(m, "PhysicalAtariEnv")
-        .def(py::init<std::string, int, int, int, int, int, int, int, int, int, int, std::string, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, std::string, float>(),
+        .def(py::init<std::string, int, int, int, int, int, int, int, int, int, int, std::string, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, std::string, float, int>(),
              py::arg("game"),
              py::arg("seed"),
              py::arg("camera_index"),
@@ -185,6 +188,7 @@ PYBIND11_MODULE(robotroller, m) {
              py::arg("overcurrent_counts") = 185,
              py::arg("camera_fourcc") = "YUYV",
              py::arg("apriltag_quad_decimate") = 2.0f,
+             py::arg("camera_buffer_size") = 4,
              "Initialize PhysicalAtariEnv with game name and hardware parameters")
         .def("step", &PhysicalAtariEnv::step,
              py::arg("action_index"),
@@ -202,6 +206,16 @@ PYBIND11_MODULE(robotroller, m) {
         .def("getNumActions", &PhysicalAtariEnv::getNumActions,
              "Get the number of valid actions")
         .def("getFrameCount", &PhysicalAtariEnv::getFrameCount,
-             "Get the current frame count");
+             "Get the current frame count")
+        .def("getTimingStats", [](PhysicalAtariEnv& env) {
+                 const TimingStats s = env.getTimingStats();
+                 py::dict d;
+                 d["camera_fps"] = s.camera_fps;
+                 d["step_fps"] = s.step_fps;
+                 d["wait_ms"] = s.wait_ms;
+                 d["vision_ms"] = s.vision_ms;
+                 return d;
+             },
+             "Mean timings since the last call: camera_fps, step_fps, wait_ms, vision_ms");
 }
 

@@ -19,8 +19,17 @@
 #include "robotroller.h"
 #include "apriltag_detector.h"
 #include <opencv2/opencv.hpp>
+#include <chrono>
 #include <string>
 #include <mutex>
+
+// Where the time went since the previous getTimingStats() call.
+struct TimingStats {
+    double camera_fps;    // frames/s the camera really delivered
+    double step_fps;      // frames/s the agent loop consumed
+    double wait_ms;       // mean time per step blocked waiting for a new frame
+    double vision_ms;     // mean time per step on tags, warp, resize
+};
 
 class PhysicalAtariEnv {
 private:
@@ -55,6 +64,13 @@ private:
     // Mutex for thread safety (mutable so it can be used in const methods)
     mutable std::mutex state_mutex;
     
+    // Timing window, reset by getTimingStats()
+    std::chrono::steady_clock::time_point stats_start;
+    uint64_t stats_camera_frames;
+    int stats_steps;
+    double stats_wait_ms;
+    double stats_vision_ms;
+
     // Internal methods
     void captureAndProcessFrame();
     
@@ -121,7 +137,8 @@ public:
         // parameters on purpose: real_env.py passes this list POSITIONALLY, so
         // inserting mid-list would silently shift every argument after it.
         const std::string& camera_fourcc = "YUYV",
-        float apriltag_quad_decimate = 2.0f
+        float apriltag_quad_decimate = 2.0f,
+        int camera_buffer_size = 4
     );
     
     // Destructor
@@ -152,6 +169,10 @@ public:
     
     // Get frame count
     int getFrameCount() const;
+
+    // Mean timings since the last call, then start a new window. step_fps below
+    // camera_fps means the loop is too slow and is missing frames.
+    TimingStats getTimingStats();
 };
 
 #endif // PHYSICAL_ATARI_ENV_H

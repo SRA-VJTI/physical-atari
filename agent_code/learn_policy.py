@@ -399,6 +399,13 @@ def main(argv):
             results['robotroller_config'] = json.load(f)
         results['robotroller_config_path'] = config_path
         print(f"[learn_policy] Using robotroller config at {config_path}")
+        # The agent's time constants are counted in frames, so an experiment
+        # tuned for one frame rate is a different experiment at another.
+        camera_fps = results['robotroller_config']['camera'].get('fps', 30)
+        if camera_fps != agent_parms['fps']:
+            print(f"[learn_policy] WARNING: the experiment config is for {agent_parms['fps']} fps "
+                  f"but the robotroller config sets camera.fps to {camera_fps}. "
+                  f"Make them match before a real training run.")
     elif env_type == 'sim':
         # Use simulated environment
         print("Using simulated Atari environment")
@@ -479,6 +486,11 @@ def main(argv):
         print("[learn_policy] periodic checkpointing DISABLED "
               "(set checkpoint_every_steps) -- only the final save will happen")
 
+    print(f"[learn_policy] training steps: {agent_parms['steps']}, "
+          f"eval steps: {agent_parms['eval_steps']}")
+    # time in get_action + learn since the last print: total, and slowest step
+    agent_seconds = agent_seconds_max = 0.0
+
     # Run training loop with KeyboardInterrupt handling
     try:
         for frame in range(agent_parms['steps']):
@@ -500,6 +512,18 @@ def main(argv):
                 fps = fps_frame_count / elapsed
                 print(f"[learn_policy TRAIN] FPS: {fps:.2f}")
                 print(f"[learn_policy TRAIN] frame: {frame}")
+                if env_type == 'real':
+                    # Only every train_skip-th step learns, so compare the max,
+                    # not the mean, with the camera's frame interval.
+                    t = env.get_timing_stats()
+                    print(f"[learn_policy TRAIN] camera {t['camera_fps']:.1f} fps | per step: "
+                          f"wait {t['wait_ms']:.1f} ms, vision {t['vision_ms']:.1f} ms, "
+                          f"agent {1000 * agent_seconds / fps_frame_count:.1f} ms "
+                          f"(max {1000 * agent_seconds_max:.1f})")
+                    if fps < 0.9 * agent_parms['fps']:
+                        print(f"[learn_policy TRAIN] WARNING: running at {fps:.1f} steps/s, "
+                              f"but this config is tuned for {agent_parms['fps']}")
+                agent_seconds = agent_seconds_max = 0.0
                 fps_frame_count = 0
                 last_print_time = current_time
 
@@ -540,9 +564,15 @@ def main(argv):
                 env.reset()
                 episode_start_frame = frame
 
+            agent_start = time.perf_counter()
             agent_action_index = agent.get_action(observation, reward, end_of_episode, train=True)
+            step_seconds = time.perf_counter() - agent_start
             env.step(agent_action_index)
+            agent_start = time.perf_counter()
             agent.learn(observation, reward, end_of_episode, train=True)
+            step_seconds += time.perf_counter() - agent_start
+            agent_seconds += step_seconds
+            agent_seconds_max = max(agent_seconds_max, step_seconds)
     except KeyboardInterrupt:
         print("\n[learn_policy] Received KeyboardInterrupt during training, shutting down...")
         # Save before exiting. The only other save is after training AND eval

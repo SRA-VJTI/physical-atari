@@ -55,6 +55,7 @@ def capture_loop(args, cam):
         print(f"ERROR: could not open camera index {args.device}", file=sys.stderr)
         os._exit(1)
     cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter.fourcc(*cam.get("fourcc", "YUYV")))
+    cap.set(cv2.CAP_PROP_FPS, cam.get("fps", 30))
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, cam["width"])
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, cam["height"])
     # 1 = V4L2_EXPOSURE_MANUAL. OpenCV 5 passes the enum through; the old 0.25

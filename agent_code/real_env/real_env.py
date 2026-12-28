@@ -97,6 +97,8 @@ class RealEnv:
         # 720p, where MJPG still holds 30. Defaults to the uncompressed YUYV the
         # code used unconditionally before this became configurable.
         camera_fourcc = config["camera"].get("fourcc", "YUYV")
+        # V4L2 driver buffers. At 1 the driver can drop every other frame.
+        camera_buffer_size = int(config["camera"].get("buffer_size", 4))
         # AprilTag detector decimation. 2.0 is the fast default, but it needs
         # the tags to be large in frame; if the screen does not fill the camera
         # view, corner tags stop decoding and the homography fails silently.
@@ -186,7 +188,8 @@ class RealEnv:
             torque_limit,
             overcurrent_counts,
             camera_fourcc,
-            quad_decimate
+            quad_decimate,
+            camera_buffer_size
         )
         
         # Cache for last step results
@@ -252,6 +255,10 @@ class RealEnv:
         in the constructor, otherwise returns the size of the legal action set.
         """
         return len(self.action_set)
+
+    def get_timing_stats(self):
+        """Mean timings since the last call (see TimingStats in physical_atari_env.h)."""
+        return self.env.getTimingStats()
 
     def get_ram(self):
         """Returns the current RAM state (not available for physical Atari)."""

@@ -20,6 +20,8 @@
 #include <mutex>
 #include <thread>
 #include <atomic>
+#include <condition_variable>
+#include <cstdint>
 
 class Camera
 {
@@ -27,9 +29,11 @@ private:
     cv::VideoCapture capture;
     cv::Mat current_frame;
     std::mutex frame_mutex;
+    std::condition_variable frame_ready;
     bool new_frame_available;
     std::thread capture_thread;
     std::atomic<bool> is_running;
+    std::atomic<uint64_t> frames_delivered{0};
     
     int camera_index;
     int width;
@@ -44,6 +48,11 @@ private:
     // every format at every resolution: a webcam that manages 30 fps YUYV at
     // 640x480 may drop to 10 fps at 720p, where MJPG still holds 30.
     std::string fourcc;
+    // Number of V4L2 driver buffers. With only 1, the driver has nowhere to put
+    // a frame that starts while the previous one is being decoded, so it can
+    // drop every other frame. More buffers add no latency here: the capture
+    // thread drains the queue continuously and getFrame() returns the newest.
+    int buffer_size;
     
     void captureLoop();
 
@@ -58,12 +67,17 @@ public:
            int exposure_value = 20,
            int brightness_value = 128,
            int contrast_value = 128,
-           const std::string& fourcc_value = "YUYV");
+           const std::string& fourcc_value = "YUYV",
+           int buffer_size_value = 4);
     ~Camera();
     
     void start();
     void stop();
+    // Blocks until a frame newer than the last one returned is available.
     cv::Mat getFrame();
+    // Frames received from the driver since start(), including any the caller
+    // was too slow to read. Its rate is the camera's real frame rate.
+    uint64_t getFramesDelivered() const;
     
     // Setters
     void setFocus(int focus_value);

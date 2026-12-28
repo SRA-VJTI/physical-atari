@@ -47,8 +47,9 @@ PhysicalAtariEnv::PhysicalAtariEnv(
     int torque_limit,
     int overcurrent_counts,
     const std::string& camera_fourcc,
-    float apriltag_quad_decimate
-) : camera(camera_index, width, height, focus_value, zoom_value, fps_value, exposure_value, brightness_value, contrast_value, camera_fourcc),
+    float apriltag_quad_decimate,
+    int camera_buffer_size
+) : camera(camera_index, width, height, focus_value, zoom_value, fps_value, exposure_value, brightness_value, contrast_value, camera_fourcc, camera_buffer_size),
     robotroller(serial_port, baud_rate, position_d_gain, position_i_gain, position_p_gain,
                 dpad_lr_default, dpad_ud_default, dpad_servo_right, dpad_servo_left, dpad_servo_up, dpad_servo_down,
                 button_servo_default, button_deflection,
@@ -68,7 +69,11 @@ PhysicalAtariEnv::PhysicalAtariEnv(
     frame_count(0),
     frames_without_reward(0),
     last_reward_tag(10),
-    last_change_indicator(15)
+    last_change_indicator(15),
+    stats_camera_frames(0),
+    stats_steps(0),
+    stats_wait_ms(0),
+    stats_vision_ms(0)
 {
     std::cout << "[PhysicalAtariEnv] Initializing environment for game: " << game << std::endl;
     
@@ -83,6 +88,7 @@ PhysicalAtariEnv::PhysicalAtariEnv(
     
     // Capture initial frame to set up transformation
     captureAndProcessFrame();
+    getTimingStats();  // discard warm-up
     
     std::cout << "[PhysicalAtariEnv] Environment initialized successfully" << std::endl;
 }
@@ -92,8 +98,14 @@ PhysicalAtariEnv::~PhysicalAtariEnv() {
 }
 
 void PhysicalAtariEnv::captureAndProcessFrame() {
+    using Ms = std::chrono::duration<double, std::milli>;
+
     // Capture frame from camera
+    const auto wait_start = std::chrono::steady_clock::now();
     cv::Mat frame = camera.getFrame();
+    const auto vision_start = std::chrono::steady_clock::now();
+    stats_wait_ms += Ms(vision_start - wait_start).count();
+    stats_steps++;
     
     if (frame.empty()) {
         std::cerr << "[PhysicalAtariEnv] Warning: Empty frame captured" << std::endl;
@@ -125,14 +137,16 @@ void PhysicalAtariEnv::captureAndProcessFrame() {
     state_mutex.unlock();
     
     if (have_transform) {
-        // Apply perspective transformation
-        cv::Mat transformed_frame;
-        cv::warpPerspective(frame, transformed_frame, transform_copy, 
-                           cv::Size(output_width, output_height));
-        
-        // Crop game area
-        cv::Rect game_roi(game_crop_x, game_crop_y, game_crop_w, game_crop_h);
-        cv::Mat game_crop = transformed_frame(game_roi);
+        // Warp only the game area. Shifting the homography by the crop origin
+        // gives the same pixels as warping the whole screen and then cropping,
+        // for about a third less work.
+        const cv::Matx33d shift(1, 0, -game_crop_x,
+                                0, 1, -game_crop_y,
+                                0, 0, 1);
+        const cv::Mat crop_transform = cv::Mat(shift) * transform_copy;
+        cv::Mat game_crop;
+        cv::warpPerspective(frame, game_crop, crop_transform,
+                            cv::Size(game_crop_w, game_crop_h));
         
         // Resize to ALE format (160x210)
         cv::Mat resized;
@@ -161,6 +175,8 @@ void PhysicalAtariEnv::captureAndProcessFrame() {
         // No transformation matrix yet, keep black frame
         std::cout << "[PhysicalAtariEnv] Warning: No transformation matrix available yet" << std::endl;
     }
+
+    stats_vision_ms += Ms(std::chrono::steady_clock::now() - vision_start).count();
 }
 
 void PhysicalAtariEnv::step(int action_index) {
@@ -234,3 +250,24 @@ int PhysicalAtariEnv::getFrameCount() const {
     return frame_count;
 }
 
+TimingStats PhysicalAtariEnv::getTimingStats() {
+    const auto now = std::chrono::steady_clock::now();
+    const uint64_t camera_frames = camera.getFramesDelivered();
+    const double seconds = std::chrono::duration<double>(now - stats_start).count();
+    const double steps = stats_steps > 0 ? stats_steps : 1;
+
+    TimingStats stats{};
+    if (seconds > 0) {
+        stats.camera_fps = (camera_frames - stats_camera_frames) / seconds;
+        stats.step_fps = stats_steps / seconds;
+    }
+    stats.wait_ms = stats_wait_ms / steps;
+    stats.vision_ms = stats_vision_ms / steps;
+
+    stats_start = now;
+    stats_camera_frames = camera_frames;
+    stats_steps = 0;
+    stats_wait_ms = 0;
+    stats_vision_ms = 0;
+    return stats;
+}

@@ -27,7 +27,7 @@
     "real"
   ],
   "fps": [
-    30
+    60
   ],
   "latency_model": [
     false

@@ -85,7 +85,7 @@ def check_torch_gpu():
 
 def check_ring_size(total_vram):
     print("\nReplay buffer vs GPU memory")
-    cfg_path = os.path.join(REPO, "agent_code/experiment_configs/agent_action_input_real.json")
+    cfg_path = os.path.join(REPO, "agent_code/experiment_configs/agent_action_input_real_60fps.json")
     try:
         with open(cfg_path) as f:
             cfg = json.load(f)
@@ -100,9 +100,10 @@ def check_ring_size(total_vram):
     ring = first("ring_size", 400000)
     obs = first("obs_size", 128)
     ch = first("obs_channels", 3)
+    fps = first("fps", 30)
     need = ring * ch * obs * obs
     detail = (f"ring_size={ring:,} -> {bytes_gib(need):.2f} GiB on the training device "
-              f"({ring / 30 / 3600:.2f} h of experience at 30 fps)")
+              f"({ring / fps / 3600:.2f} h of experience at {fps} fps)")
 
     if total_vram is None:
         check("replay buffer size", WARN, detail + " (no GPU detected to compare against)")
